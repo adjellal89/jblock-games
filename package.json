@@ -1,0 +1,16 @@
+{
+  "name": "jblock-games",
+  "version": "1.0.0",
+  "description": "JBlock Games: party games hub with Steam sign-in",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.js"
+  },
+  "dependencies": {
+    "mysql2": "^3.24.6",
+    "ws": "^8.18.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

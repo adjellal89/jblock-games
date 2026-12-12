@@ -1,0 +1,5 @@
+node_modules/
+# session secret, casino database password and player stats live here
+data/
+*.log
+.env

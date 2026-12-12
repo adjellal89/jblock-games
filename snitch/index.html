@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JBlock Snitch</title>
+<meta name="theme-color" content="#eb6423">
+<meta name="description" content="A JBlock social deduction game. The block is planning a breakout and somebody is talking to the warden.">
+<!--OG-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Bebas+Neue&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: one-screen prison control board. roster left, blueprint map center, chat and case file right */
+  color-scheme: dark;
+  --ink:#0a0a0c; --panel:#121216; --panel-2:#18181d; --line:#2b2b33;
+  --bone:#f8fcf8; --mute:#9698a3;
+  --orange:#eb6423; --orange-hi:#ff7d40;
+  --red:#ff4343; --blue:#4d94ff; --green:#4fd683; --gold:#f2c14e;
+  --display:"Bebas Neue","Oswald","Impact","Arial Narrow",sans-serif;
+  --body:"Barlow","Segoe UI",system-ui,sans-serif;
+  --mono:"Share Tech Mono","Consolas",ui-monospace,monospace;
+  --clip:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
+  --clip-s:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%;margin:0}
+body{background:var(--ink);color:var(--bone);font-family:var(--body);font-size:15px;line-height:1.45;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--orange-hi);outline-offset:2px}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+.scan{position:fixed;inset:0;z-index:50;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.vig{position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,transparent 40%,rgba(0,0,0,.72) 100%)}
+#app{position:relative;z-index:2;height:100%}
+.screen{display:none;height:100%}
+.screen.on{display:block}
+.hazard{height:8px;background:repeating-linear-gradient(-45deg,var(--orange) 0 10px,#111 10px 20px);opacity:.9}
+.panel{background:linear-gradient(180deg,rgba(24,24,29,.94),rgba(14,14,18,.94));border:1px solid var(--line);clip-path:var(--clip)}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--orange-hi)}
+.btn{font-family:var(--display);font-size:22px;letter-spacing:.06em;line-height:1;padding:12px 22px 10px;border:0;background:var(--orange);color:#120803;clip-path:var(--clip-s);transition:transform .08s,background .15s,filter .15s}
+.btn:hover{background:var(--orange-hi)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{background:#3a3a42;color:#85868f;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--bone);box-shadow:inset 0 0 0 1px var(--line);clip-path:none}
+.btn.ghost:hover{box-shadow:inset 0 0 0 1px var(--orange);color:var(--orange-hi)}
+.btn.sm{font-size:17px;padding:8px 14px 6px}
+.btn.red{background:var(--red);color:#1a0303}
+.field{background:#0c0c0f;border:1px solid var(--line);padding:11px 12px;font-family:var(--mono);font-size:16px;width:100%;color:var(--bone)}
+.field:focus{border-color:var(--orange);outline:none}
+
+/* ---------- menu ---------- */
+#menu{overflow:auto}
+.menu-in{max-width:1120px;margin:0 auto;padding:clamp(20px,5vh,56px) 20px 40px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:36px;align-items:start}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:13px;letter-spacing:.2em;color:var(--mute)}
+.brand b{font-family:var(--display);font-size:22px;letter-spacing:.08em;color:var(--ink);background:var(--orange);padding:3px 9px 1px}
+.title{font-family:var(--display);font-size:clamp(96px,17vw,196px);line-height:.82;letter-spacing:.02em;margin:18px 0 6px;position:relative;color:var(--bone);text-shadow:3px 0 0 rgba(235,100,35,.85),-3px 0 0 rgba(77,148,255,.55)}
+.title::after{content:attr(data-t);position:absolute;left:0;top:0;color:var(--orange);clip-path:inset(42% 0 38% 0);transform:translateX(6px);animation:glitch 3.6s steps(1) infinite;text-shadow:none}
+@keyframes glitch{0%,86%,100%{clip-path:inset(42% 0 38% 0);transform:translateX(5px)}88%{clip-path:inset(12% 0 70% 0);transform:translateX(-9px)}91%{clip-path:inset(68% 0 8% 0);transform:translateX(11px)}94%{clip-path:inset(30% 0 52% 0);transform:translateX(-4px)}}
+.tag{font-size:19px;color:#d6d8dc;max-width:30em;margin:0 0 22px}
+.tag b{color:var(--orange-hi);font-weight:600}
+.join{display:grid;gap:12px;max-width:440px;padding:20px}
+.join label{font-family:var(--mono);font-size:12px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row .field{flex:1;min-width:120px}
+.note{font-size:13px;color:var(--mute);margin:0}
+.dossier{display:grid;gap:14px}
+.role-mini{display:grid;grid-template-columns:64px 1fr;gap:14px;padding:16px;align-items:center}
+.role-mini h3{font-family:var(--display);font-size:30px;letter-spacing:.05em;margin:0;line-height:1}
+.role-mini p{margin:4px 0 0;color:#cfd1d6;font-size:14.5px}
+.role-mini .glyph{width:64px;height:64px;display:grid;place-items:center;border:1px solid currentColor;clip-path:var(--clip-s)}
+.r-inmate{color:var(--orange-hi)} .r-snitch{color:var(--red)} .r-lifer{color:var(--gold)}
+.role-mini p,.role-mini h3 span{color:#cfd1d6}
+.howrow{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line)}
+.howrow div{background:var(--panel);padding:12px}
+.howrow b{display:block;font-family:var(--display);font-size:20px;letter-spacing:.05em;color:var(--orange-hi)}
+.howrow span{font-size:13px;color:#cfd1d6}
+
+/* ---------- lobby ---------- */
+#lobby{overflow:auto}
+.lobby-in{max-width:980px;margin:0 auto;padding:clamp(18px,4vh,44px) 20px 40px;display:grid;gap:18px}
+.lobby-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.lobby-head h1{font-family:var(--display);font-size:64px;line-height:.9;margin:6px 0 0;letter-spacing:.03em}
+.code{font-family:var(--mono);font-size:34px;letter-spacing:.22em;color:var(--orange-hi);padding:6px 14px;border:1px dashed var(--orange);background:rgba(235,100,35,.08)}
+.seats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.seat{padding:12px 10px;text-align:center;min-height:128px;position:relative;display:grid;justify-items:center;align-content:center;gap:6px}
+.seat.empty{border-style:dashed;color:#5d5f69;font-family:var(--mono);font-size:12px;letter-spacing:.14em}
+.seat b{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.seat .x{position:absolute;top:4px;right:6px;background:none;border:0;color:var(--mute);font-size:18px;padding:4px}
+.seat .x:hover{color:var(--red)}
+.lobby-ctl{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center;padding:16px}
+.lobby-ctl select{background:#0c0c0f;border:1px solid var(--line);padding:8px}
+.cfg{font-family:var(--mono);font-size:13px;color:#cfd1d6}
+.cfg b{color:var(--orange-hi);font-weight:400}
+
+/* ---------- game ---------- */
+#game.on{display:grid;grid-template-columns:232px minmax(0,1fr) 316px;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:10px;height:100%}
+.hud{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:8px 14px;flex-wrap:wrap}
+.hud .logo{font-family:var(--display);font-size:34px;letter-spacing:.05em;line-height:1;color:var(--bone)}
+.hud .logo i{font-style:normal;color:var(--orange)}
+.track{display:flex;align-items:center;gap:8px}
+.track .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--mute);text-transform:uppercase;line-height:1.15}
+.slots{display:flex;gap:4px}
+.slot{width:30px;height:30px;display:grid;place-items:center;border:1px solid var(--line);color:#44454e;background:#0c0c0f;clip-path:var(--clip-s);transition:all .3s}
+.slot svg{width:18px;height:18px}
+.t-break .slot.on{color:#04140a;background:var(--green);border-color:var(--green);box-shadow:0 0 14px var(--green)}
+.t-burn .slot.on{color:#1a0303;background:var(--red);border-color:var(--red)}
+.t-warr .slot.on{color:var(--blue);border-color:var(--blue);background:rgba(77,148,255,.12)}
+.slot.pop{animation:pop .5s}
+@keyframes pop{0%{transform:scale(1.7)}100%{transform:scale(1)}}
+.hud .sp{flex:1}
+.phase{text-align:right;min-width:150px}
+.phase .pn{font-family:var(--display);font-size:26px;letter-spacing:.06em;line-height:1}
+.phase .pr{font-family:var(--mono);font-size:12px;color:var(--mute);letter-spacing:.1em}
+.tbar{height:4px;background:#22222a;margin-top:4px;overflow:hidden}
+.tbar i{display:block;height:100%;background:var(--orange);width:100%;transition:width .25s linear}
+.tbar.low i{background:var(--red)}
+.rolechip{font-family:var(--display);font-size:20px;letter-spacing:.08em;padding:6px 12px 4px;border:1px solid currentColor;background:rgba(0,0,0,.4)}
+.iconbtn{background:none;border:1px solid var(--line);width:36px;height:36px;display:grid;place-items:center;color:var(--mute);font-family:var(--mono);font-size:15px}
+.iconbtn:hover{color:var(--bone);border-color:var(--orange)}
+
+.roster{overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px;min-height:0}
+.roster h2,.side h2{font-family:var(--mono);font-size:12px;letter-spacing:.16em;color:var(--mute);margin:0 0 4px;font-weight:400;text-transform:uppercase}
+.card{display:grid;grid-template-columns:44px 1fr;gap:9px;align-items:center;text-align:left;padding:6px;background:#0d0d10;border:1px solid var(--line);position:relative;width:100%;transition:border-color .15s,background .15s}
+.card .nm{font-weight:600;font-size:14.5px;line-height:1.15;overflow-wrap:anywhere}
+.card .num{font-family:var(--mono);font-size:11px;color:var(--mute)}
+.tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.tg{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;padding:1px 5px;border:1px solid var(--line);color:var(--mute);line-height:1.35}
+.tg.sc{color:#120803;background:var(--orange);border-color:var(--orange)}
+.tg.crew{color:var(--orange-hi);border-color:var(--orange)}
+.tg.snitch{color:var(--red);border-color:var(--red)}
+.tg.lifer{color:var(--gold);border-color:var(--gold)}
+.tg.ok{color:var(--green);border-color:var(--green)}
+.card.me{border-color:#5a5b66;background:#141419}
+.card.issc{border-left:3px solid var(--orange)}
+.card.dead{opacity:.55}
+.card.dead .av{filter:grayscale(1)}
+.card.dead::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 13px,rgba(160,165,175,.35) 13px 16px);pointer-events:none}
+.card.can{cursor:pointer}
+.card.can:hover{border-color:var(--orange);background:#17110e}
+.card.picked{border-color:var(--orange);background:rgba(235,100,35,.16);box-shadow:inset 0 0 0 1px var(--orange)}
+.card:not(.can){cursor:default}
+.av{width:44px;height:44px;display:block;object-fit:cover}
+
+.stage{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px;min-height:0;min-width:0}
+.mapwrap{position:relative;min-height:0;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr);justify-items:center;padding:0 6px 6px}
+#map{width:100%;height:100%;max-height:100%;display:block;grid-row:2;min-height:0}
+.banner{grid-row:1;display:flex;justify-content:center;pointer-events:none;margin-bottom:4px}
+.banner span{font-family:var(--display);font-size:clamp(20px,2.6vw,32px);letter-spacing:.1em;padding:6px 22px 3px;background:rgba(10,10,12,.88);border:1px solid var(--line);border-top:0;color:var(--bone)}
+.banner.hot span{color:#fff;background:var(--red);border-color:var(--red)}
+.banner.cool span{color:#04140a;background:var(--green);border-color:var(--green)}
+.banner.cop span{color:#fff;background:#1e4fb3;border-color:var(--blue)}
+.banner span.in{animation:drop .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes drop{from{transform:translateY(-100%)}to{transform:none}}
+/* map */
+.wall{fill:none;stroke:rgba(248,252,248,.4);stroke-width:3}
+.wall2{fill:none;stroke:rgba(248,252,248,.14);stroke-width:1;stroke-dasharray:6 6}
+.tower{fill:#0a0a0c;stroke:var(--orange);stroke-width:2}
+.cell{fill:rgba(248,252,248,.03);stroke:rgba(248,252,248,.28);stroke-width:1}
+.bars{stroke:rgba(248,252,248,.22);stroke-width:1}
+.corr{stroke:rgba(248,252,248,.22);stroke-width:1.5;stroke-dasharray:3 5}
+.maplbl{font-family:var(--mono);font-size:11px;fill:rgba(248,252,248,.45);letter-spacing:.18em}
+.room .box{fill:rgba(18,18,22,.82);stroke:rgba(248,252,248,.45);stroke-width:2;transition:all .2s}
+.room .ico{fill:none;stroke:rgba(248,252,248,.5);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:stroke .2s}
+.room .name{font-family:var(--display);font-size:30px;letter-spacing:.08em;fill:var(--bone)}
+.room .st{font-family:var(--mono);font-size:13px;letter-spacing:.14em;fill:var(--mute);text-anchor:middle}
+.room .stamp{font-family:var(--display);font-size:58px;letter-spacing:.06em;text-anchor:middle;opacity:0;fill:var(--red);stroke:none}
+.room .flash{opacity:0;pointer-events:none}
+.room.pick{cursor:pointer}
+.room.pick:hover .box{stroke:var(--orange-hi);fill:rgba(235,100,35,.12)}
+.room.sel .box{stroke:var(--orange);stroke-width:4;fill:rgba(235,100,35,.2)}
+.room.sel .ico{stroke:var(--orange-hi)}
+.room.sel .st{fill:var(--orange-hi)}
+.room.intel .box{stroke:var(--gold);stroke-width:3;stroke-dasharray:10 6;fill:rgba(242,193,78,.1);animation:march 1.2s linear infinite}
+.room.intel .st{fill:var(--gold)}
+@keyframes march{to{stroke-dashoffset:-32}}
+.room.fake .box{stroke:var(--blue);stroke-dasharray:4 6;stroke-width:3}
+.room.fake .st{fill:var(--blue)}
+.room.raid .flash{animation:strobe .42s steps(1) infinite}
+@keyframes strobe{0%{opacity:.5;fill:var(--red)}50%{opacity:.5;fill:var(--blue)}}
+.room.raid .box{stroke:#fff;stroke-width:4}
+.room.burn .flash{animation:none;opacity:.34;fill:var(--red)}
+.room.burn .box{stroke:var(--red);stroke-width:4}
+.room.burn .stamp,.room.empty .stamp{opacity:1;animation:stamp .4s cubic-bezier(.2,1.6,.4,1)}
+.room.empty .stamp{fill:var(--blue)}
+.room.empty .flash{animation:none;opacity:.14;fill:var(--blue)}
+.room.empty .box{stroke:var(--blue);stroke-width:3}
+.room.real .box{stroke:var(--green);stroke-width:4;fill:rgba(79,214,131,.14)}
+.room.real .st{fill:var(--green)}
+.room.burn.real .box{stroke:var(--red);fill:rgba(255,67,67,.1)}
+.room.burn .st{fill:var(--red)}
+@keyframes stamp{from{transform:scale(2.6);opacity:0}to{transform:scale(1);opacity:1}}
+.room .stamp{transform-box:fill-box;transform-origin:center}
+.beam{opacity:.5;transition:opacity .6s;pointer-events:none}
+#map.night .beam{opacity:1}
+#map .dim{fill:#020308;opacity:0;transition:opacity .8s;pointer-events:none}
+#map.night .dim{opacity:.42}
+
+.action{padding:14px 16px;min-height:150px;max-height:44vh;overflow:auto}
+.action h3{font-family:var(--display);font-size:30px;letter-spacing:.05em;margin:0 0 2px;line-height:1}
+.action p{margin:2px 0 10px;color:#d3d5da;max-width:62em}
+.action .step{display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:center;padding:7px 0;border-top:1px solid #22222a}
+.action .step>label{font-family:var(--mono);font-size:12px;letter-spacing:.12em;color:var(--mute);text-transform:uppercase}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-family:var(--body);font-weight:600;font-size:14px;padding:7px 12px;border:1px solid var(--line);background:#0d0d10;color:var(--bone);transition:all .12s}
+.chip:hover{border-color:var(--orange)}
+.chip.on{background:var(--orange);border-color:var(--orange);color:#120803}
+.chip.blue.on{background:var(--blue);border-color:var(--blue);color:#02112b}
+.chip.redc.on{background:var(--red);border-color:var(--red);color:#1a0303}
+.chip[disabled]{opacity:.35;cursor:not-allowed}
+.intel-box{display:inline-block;font-family:var(--display);font-size:34px;letter-spacing:.06em;padding:6px 16px 2px;border:2px dashed var(--gold);color:var(--gold);margin:4px 0 8px}
+.lines{font-family:var(--mono);font-size:13.5px;color:#d3d5da;display:grid;gap:3px;margin:6px 0 10px}
+.lines b{color:var(--orange-hi);font-weight:400}
+.lines .r{color:var(--red)} .lines .g{color:var(--green)} .lines .b{color:var(--blue)}
+.foot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.wait{font-family:var(--mono);font-size:13px;color:var(--mute)}
+.wait::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:dots 1.4s steps(4) infinite}
+@keyframes dots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.snitchbar{border-left:3px solid var(--red);padding-left:12px}
+
+.side{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-height:0;padding:10px;gap:8px}
+.tabs{display:flex;gap:4px}
+.tab{flex:1;font-family:var(--display);font-size:19px;letter-spacing:.06em;background:#0d0d10;border:1px solid var(--line);color:var(--mute);padding:6px 0 3px}
+.tab.on{color:#120803;background:var(--orange);border-color:var(--orange)}
+#chatlog,#casefile{overflow:auto;min-height:0;font-size:14px;display:flex;flex-direction:column;gap:5px;padding-right:4px}
+.msg b{color:var(--orange-hi);font-weight:600}
+.msg.sys{font-family:var(--mono);font-size:12.5px;color:var(--gold)}
+.msg.hole{color:var(--mute)} .msg.hole b{color:var(--mute)}
+.msg.mine b{color:var(--bone)}
+#chatform{display:flex;gap:6px}
+#chanbar{display:flex;gap:4px;align-items:center}
+#chanbar .chip{font-size:12.5px;padding:4px 10px;font-family:var(--mono);letter-spacing:.06em}
+#chatform .field.snin{border-color:var(--red);background:#1a0808;color:#ffd9d9}
+.msg.sn{color:#ffb4b4;border-left:2px solid var(--red);padding-left:6px;background:rgba(255,67,67,.07)}
+.msg.sn b{color:var(--red)}
+body.veil .secret{filter:blur(7px);user-select:none;pointer-events:none}
+.comms{display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.1em;color:#b9c4ff;border:1px solid #4b57c9;background:rgba(88,101,242,.14);padding:2px 8px;margin:0 0 8px}
+.iconbtn.on{color:#120803;background:var(--orange);border-color:var(--orange)}
+.iconbtn.wide{width:auto;padding:0 9px;font-size:12px;letter-spacing:.08em}
+#chatform .field{font-family:var(--body);font-size:14px;padding:8px 10px}
+.case{border:1px solid var(--line);background:#0d0d10;padding:8px 10px;font-size:13.5px}
+.case .ch{display:flex;justify-content:space-between;font-family:var(--display);font-size:20px;letter-spacing:.06em;line-height:1.1}
+.case .k{font-family:var(--mono);font-size:11px;color:var(--mute);letter-spacing:.1em;text-transform:uppercase}
+.case .o-burn{color:var(--red)} .case .o-empty{color:var(--blue)} .case .o-clean{color:var(--green)}
+.case div+div{margin-top:2px}
+.case .mine{color:var(--gold)}
+
+/* overlays */
+#overlay{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:rgba(4,4,6,.86);padding:16px;overflow:auto}
+#overlay.on{display:grid}
+.rolecard{width:min(400px,100%);padding:26px 24px 22px;text-align:center;border:2px solid currentColor;background:linear-gradient(180deg,#17171c,#0c0c0f);clip-path:var(--clip);animation:flip .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes flip{from{transform:perspective(900px) rotateY(88deg) scale(.9);opacity:0}to{transform:none;opacity:1}}
+.rolecard .big{font-family:var(--display);font-size:92px;line-height:.85;letter-spacing:.04em;margin:10px 0 8px}
+.rolecard p{color:#d6d8dc;margin:0 0 10px}
+.rolecard .mates{font-family:var(--mono);font-size:14px;color:var(--bone);border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.rolecard .glyph{width:84px;height:84px;margin:0 auto;display:grid;place-items:center;border:1px solid currentColor}
+.rolecard .glyph svg{width:52px;height:52px}
+.sheet{width:min(860px,100%);padding:24px;max-height:100%;overflow:auto;clip-path:none}
+.sheet h1{font-family:var(--display);font-size:clamp(60px,11vw,120px);line-height:.85;margin:4px 0;letter-spacing:.03em}
+.sheet h1.win-inmates{color:var(--green)} .sheet h1.win-snitches{color:var(--red)}
+.sheet h2{font-family:var(--display);font-size:26px;letter-spacing:.06em;margin:18px 0 8px}
+.sheet .verdict{display:inline-block;font-family:var(--mono);letter-spacing:.14em;padding:3px 10px;border:1px solid currentColor;margin-bottom:6px}
+.grid-roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.grid-roles .card{cursor:default}
+.cases{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px}
+.rules{display:grid;gap:10px;color:#d6d8dc}
+.rules b{color:var(--orange-hi)}
+.rules ol,.rules ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.rules h3{font-family:var(--display);font-size:24px;letter-spacing:.06em;margin:12px 0 0;color:var(--bone);border-top:1px solid var(--line);padding-top:12px}
+.rules h3:first-child{border-top:0;padding-top:0;margin-top:0}
+.rules p{margin:0;max-width:70ch}
+.rules li{max-width:70ch}
+.rules .r-inmate{color:var(--orange-hi)} .rules .r-snitch{color:var(--red)} .rules .r-lifer{color:var(--gold)}
+.rt{border-collapse:collapse;font-family:var(--mono);font-size:14px;font-variant-numeric:tabular-nums}
+.rt th,.rt td{border:1px solid var(--line);padding:5px 12px;text-align:center}
+.rt th{color:var(--mute);font-weight:400;letter-spacing:.08em}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:60;background:var(--red);color:#fff;padding:9px 16px;font-family:var(--mono);font-size:14px;display:none}
+
+@media (max-width:1080px){
+  body{overflow:auto}
+  #game.on{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;height:auto;min-height:100%}
+  .roster{flex-direction:row;flex-wrap:wrap}
+  .roster h2{width:100%}
+  .roster .card{width:auto;flex:1 1 150px}
+  .mapwrap{min-height:0}
+  #map{height:auto;aspect-ratio:900/540}
+  .action{max-height:none}
+  .side{height:420px}
+  .menu-in{grid-template-columns:minmax(0,1fr)}
+  .seats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .howrow{grid-template-columns:repeat(2,1fr)}
+  .action .step{grid-template-columns:1fr}
+  .phase{min-width:0}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  .beam{display:none}
+}
+</style>
+</head>
+<body>
+<canvas id="fx"></canvas>
+<div class="vig"></div>
+<div class="scan"></div>
+<!--ONLINE-->
+<div id="app">
+
+  <section id="menu" class="screen on">
+    <div class="hazard"></div>
+    <div class="menu-in">
+      <div>
+        <div class="brand"><b>JBLOCK</b> GAMING NETWORK PRESENTS <a href="../" id="backLink" hidden style="color:var(--orange-hi);margin-left:auto">ALL GAMES</a></div>
+        <h1 class="title" data-t="SNITCH">SNITCH</h1>
+        <p class="tag">Built for Discord nights. The block is planning a breakout. <b>Somebody is talking to the warden.</b> Hide the stash, brief your crew, and work out who knew too much before three stashes burn.</p>
+        <form class="join panel" id="joinForm">
+          <label for="nameIn" id="nameLbl">Inmate name</label>
+          <input class="field" id="nameIn" maxlength="16" autocomplete="off" placeholder="tonton">
+          <div class="row">
+            <button class="btn" type="button" id="btnPractice">Play vs bots</button>
+            <button class="btn ghost" type="button" id="btnHelp">How to play</button>
+          </div>
+          <div id="onlineBox" hidden>
+            <div class="hazard" style="height:4px;margin:6px 0 12px"></div>
+            <label for="codeIn">Play with friends</label>
+            <div class="row" style="margin-top:6px">
+              <button class="btn sm" type="button" id="btnCreate">Create room</button>
+              <input class="field" id="codeIn" maxlength="5" autocomplete="off" placeholder="CODE" style="max-width:120px;text-transform:uppercase">
+              <button class="btn sm ghost" type="button" id="btnJoin">Join</button>
+            </div>
+          </div>
+          <p class="note" id="offlineNote">Practice mode runs right here against bots. Rooms with friends run on the JBlock server build.</p>
+        </form>
+      </div>
+      <div class="dossier">
+        <div class="eyebrow">Who is in the block</div>
+        <div class="role-mini panel r-inmate"><div class="glyph" id="g-inmate"></div><div><h3>Inmate</h3><p>Loyal to the breakout. Pull off three clean jobs or send every snitch to Isolation.</p></div></div>
+        <div class="role-mini panel r-snitch"><div class="glyph" id="g-snitch"></div><div><h3>Snitch</h3><p>Works for the warden. Tip off the right room three times and the whole block stays locked up.</p></div></div>
+        <div class="role-mini panel r-lifer"><div class="glyph" id="g-lifer"></div><div><h3>Lifer</h3><p>Knows every snitch. Has to steer the block without being named at the end. Tables of 7 or more.</p></div></div>
+        <div class="howrow">
+          <div><b>1. Plan</b><span>The Shot Caller hides the stash and briefs a crew. One of them can be fed a fake room.</span></div>
+          <div><b>2. Talk</b><span>Argue it out on Discord. Go on record with what you heard. Lie if you need to.</span></div>
+          <div><b>3. Lights out</b><span>Snitches secretly pick a room to raid. The warden has four warrants.</span></div>
+          <div><b>4. Fallout</b><span>A raid shows who knew what. Vote someone into Isolation.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="lobby" class="screen">
+    <div class="hazard"></div>
+    <div class="lobby-in" id="lobbyIn"></div>
+  </section>
+
+  <section id="game" class="screen">
+    <header class="hud panel" id="hud"></header>
+    <aside class="roster panel" id="roster"></aside>
+    <main class="stage">
+      <div class="mapwrap panel">
+        <svg id="map" viewBox="0 0 900 540" role="img" aria-label="Prison map with four rooms: Medic, Big Cage, VIP Room and Armory"></svg>
+        <div class="banner" id="banner"><span></span></div>
+      </div>
+      <div class="action panel" id="action"></div>
+    </main>
+    <aside class="side panel">
+      <div class="tabs"><button class="tab on" data-tab="chat">Yard chat</button><button class="tab" data-tab="case">Case file</button></div>
+      <div id="chatlog"></div>
+      <div id="casefile" hidden></div>
+      <div id="chanbar" hidden><button class="chip on" type="button" data-act="chan" data-ch="all">TO EVERYONE</button><button class="chip redc" type="button" data-act="chan" data-ch="snitch">SNITCHES ONLY</button></div>
+      <form id="chatform"><input class="field" id="chatIn" maxlength="200" autocomplete="off" placeholder="Message everyone"><button class="btn sm" type="submit">Send</button></form>
+    </aside>
+  </section>
+</div>
+<div id="overlay"></div>
+<div id="toast"></div>
+
+<script src="engine.js"></script>
+<script>
+(function(){
+'use strict';
+var E = window.SnitchEngine, LN = E.LOC_NAMES, LOCS = E.LOCS;
+var ONLINE = !!window.SNITCH_ONLINE;
+var $ = function(id){ return document.getElementById(id); };
+var V = null, net = null, myName = '', stage = 3, ds = null, revealKey = '', stageTimers = [];
+var sel = null, selKey = '', tab = 'chat', helpOpen = false, peek = false, roleSeen = '', endHidden = false, lastChatN = 0, muted = false;
+var cache = {}, chan = 'all', veil = false, claimSel = null;
+
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function store(k, v){ try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch(e){ return null; } }
+function put(id, html){ if (cache[id] === html) return false; cache[id] = html; $(id).innerHTML = html; return true; }
+function toast(m){ var t = $('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(function(){ t.style.display = 'none'; }, 3200); }
+function pl(id){ if (!V) return null; for (var i = 0; i < V.players.length; i++) if (V.players[i].id === id) return V.players[i]; return null; }
+function pn(id){ var p = pl(id); return p ? esc(p.name) : '?'; }
+function names(ids){ return ids.length ? ids.map(pn).join(', ') : 'nobody'; }
+function hash(s){ var h = 2166136261; for (var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+/* ---------- icons ---------- */
+var IC = {
+  key: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="7.5" cy="12" r="4"/><path d="M11.5 12H21M17 12v4M21 12v3"/></svg>',
+  flame: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.4 2c.8 3.6 5.1 5.600 5.100 10.800a5.500 5.500 0 0 1-11 0c0-2.200 1-3.600 2.200-4.600 0 2 .9 3 1.900 3.100C10.800 7.600 10.400 5 12.400 2z"/></svg>',
+  badge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2.500l8 3v5.500c0 5-3.400 8.800-8 10.500-4.600-1.700-8-5.500-8-10.500V5.500z"/><path d="M9 12l2.200 2.200L15.200 10" stroke-linecap="round"/></svg>',
+  fist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 11V7a1.500 1.500 0 0 1 3 0V6a1.500 1.500 0 0 1 3 0v1a1.500 1.500 0 0 1 3 0v1.500a1.500 1.500 0 0 1 3 0V14c0 4-2.500 7-6.500 7S6 18.500 6 15v-1l-1.500-2A1.600 1.600 0 0 1 7 10z"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.600-6.500 10-6.500S22 12 22 12s-3.600 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 4l16 16" opacity=".0"/></svg>',
+  crown: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 18h18l1-10-5 4-5-8-5 8-5-4z"/></svg>'
+};
+var ROLE = {
+  inmate: { n: 'Inmate', c: 'r-inmate', g: IC.fist, t: 'You are loyal to the breakout. Win with three clean jobs, or by sending every snitch to Isolation.' },
+  snitch: { n: 'Snitch', c: 'r-snitch', g: IC.eye, t: 'You work for the warden. At lights out, pick the room to raid. Burn three stashes and stay out of Isolation.' },
+  lifer: { n: 'Lifer', c: 'r-lifer', g: IC.crown, t: 'You are loyal, and you know every snitch. Guide the block quietly. If the snitches name you at the end, they steal the win.' }
+};
+$('g-inmate').innerHTML = IC.fist; $('g-snitch').innerHTML = IC.eye; $('g-lifer').innerHTML = IC.crown;
+
+function av(p){ return p.avatar ? '<img class="av" src="' + esc(p.avatar) + '" alt="" referrerpolicy="no-referrer">' : avatar(p.name); }
+function avatar(name){
+  var h = hash(name), hues = [18, 28, 200, 38, 8, 215, 150, 48], hue = hues[h % hues.length];
+  var skin = 'hsl(' + hue + ',' + (30 + (h >> 4) % 30) + '%,' + (52 + (h >> 8) % 16) + '%)';
+  var w = 9 + (h >> 12) % 4, sh = 15 + (h >> 16) % 4;
+  var lines = ''; for (var y = 6; y < 44; y += 7) lines += '<path d="M0 ' + y + 'H44" stroke="rgba(248,252,248,.13)"/>';
+  return '<svg class="av" viewBox="0 0 44 44"><rect width="44" height="44" fill="#1b1b21"/>' + lines +
+    '<path d="M' + (22 - sh) + ' 44c0-9 5-13 ' + sh + '-13s' + sh + ' 4 ' + sh + ' 13z" fill="#e8742f"/>' +
+    '<path d="M' + (22 - sh) + ' 44c0-9 5-13 ' + sh + '-13" fill="none" stroke="#0a0a0c" stroke-width="1" opacity=".5"/>' +
+    '<circle cx="22" cy="19" r="' + w + '" fill="' + skin + '"/>' +
+    '<rect x="12" y="35" width="20" height="7" fill="#0a0a0c"/><text x="22" y="40.600" text-anchor="middle" font-family="monospace" font-size="5.500" fill="#f8fcf8">' + (1000 + h % 9000) + '</text></svg>';
+}
+
+/* ---------- map ---------- */
+(function buildMap(){
+  var R = { medic: [46, 46], cage: [564, 46], vip: [46, 324], armory: [564, 324] };
+  var ico = {
+    medic: '<rect x="-29" y="-29" width="58" height="58" rx="7"/><path d="M-7 -19h14v12h12v14h-12v12h-14v-12h-12v-14h12z"/>',
+    cage: '<rect x="-34" y="-29" width="68" height="58" rx="3"/><path d="M-20 -29V29M-7 -29V29M7 -29V29M20 -29V29M-34 0H34"/>',
+    vip: '<path d="M0.0 -30.0 L7.3 -10.1 L28.5 -9.3 L11.9 3.9 L17.6 24.3 L0.0 12.5 L-17.6 24.3 L-11.9 3.9 L-28.5 -9.3 L-7.3 -10.1z"/>',
+    armory: '<circle cx="0" cy="0" r="25"/><circle cx="0" cy="0" r="9"/><path d="M0 -35V-17M0 17V35M-35 0H-17M17 0H35"/>'
+  };
+
+  var s = '<defs><pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="rgba(235,100,35,.09)" stroke-width="1"/></pattern>' +
+    '<linearGradient id="beamg" x1="0" x2="1"><stop offset="0" stop-color="#f8fcf8" stop-opacity=".2"/><stop offset="1" stop-color="#f8fcf8" stop-opacity="0"/></linearGradient><linearGradient id="beamg2" x1="1" x2="0"><stop offset="0" stop-color="#f8fcf8" stop-opacity=".2"/><stop offset="1" stop-color="#f8fcf8" stop-opacity="0"/></linearGradient></defs>' +
+    '<rect width="900" height="540" fill="#0b0b0e"/><rect width="900" height="540" fill="url(#grid)"/>' +
+    '<rect class="wall" x="14" y="14" width="872" height="512"/><rect class="wall2" x="24" y="24" width="852" height="492"/>' +
+    '<path class="corr" d="M336 132H384M516 132H564M336 408H384M516 408H564M450 440V514"/>' +
+    '<rect class="cell" x="384" y="96" width="132" height="344"/>';
+  for (var i = 0; i < 6; i++) {
+    var y = 104 + i * 55;
+    s += '<rect class="cell" x="392" y="' + y + '" width="50" height="46"/><rect class="cell" x="458" y="' + y + '" width="50" height="46"/>';
+    for (var b = 0; b < 4; b++) s += '<path class="bars" d="M' + (402 + b * 10) + ' ' + y + 'v46M' + (468 + b * 10) + ' ' + y + 'v46"/>';
+  }
+  s += '<text class="maplbl" x="450" y="86" text-anchor="middle">CELL BLOCK J</text><text class="maplbl" x="450" y="508" text-anchor="middle" dy="-2">MAIN GATE</text>';
+  LOCS.forEach(function(l){
+    var x = R[l][0], y = R[l][1];
+    s += '<g class="room" data-loc="' + l + '" data-act="room" tabindex="-1">' +
+      '<rect class="box" x="' + x + '" y="' + y + '" width="290" height="170"/>' +
+      '<rect class="flash" x="' + x + '" y="' + y + '" width="290" height="170"/>' +
+      '<path d="M' + x + ' ' + (y + 22) + 'V' + y + 'H' + (x + 22) + 'M' + (x + 268) + ' ' + (y + 170) + 'H' + (x + 290) + 'V' + (y + 148) + '" fill="none" stroke="#eb6423" stroke-width="4"/>' +
+      '<text class="name" x="' + (x + 16) + '" y="' + (y + 38) + '">' + LN[l].toUpperCase() + '</text>' +
+      '<g class="ico" transform="translate(' + (x + 145) + ' ' + (y + 88) + ')">' + ico[l] + '</g>' +
+      '<text class="st" x="' + (x + 145) + '" y="' + (y + 156) + '"></text>' +
+      '<text class="stamp" x="' + (x + 145) + '" y="' + (y + 108) + '" transform="rotate(-9 ' + (x + 145) + ' ' + (y + 90) + ')"></text></g>';
+  });
+  s += '<rect class="dim" width="900" height="540"/>' +
+    '<g class="beam"><path d="M14 14L520 -60L520 150z" fill="url(#beamg)"><animateTransform attributeName="transform" type="rotate" values="8 14 14;78 14 14;8 14 14" dur="13s" repeatCount="indefinite"/></path></g>' +
+    '<g class="beam"><path d="M886 526L380 600L380 390z" fill="url(#beamg2)"><animateTransform attributeName="transform" type="rotate" values="12 886 526;74 886 526;12 886 526" dur="17s" repeatCount="indefinite"/></path></g>' +
+    '<circle class="tower" cx="14" cy="14" r="13"/><circle class="tower" cx="886" cy="14" r="13"/><circle class="tower" cx="14" cy="526" r="13"/><circle class="tower" cx="886" cy="526" r="13"/>';
+  $('map').innerHTML = s;
+})();
+
+/* ---------- sound ---------- */
+var AC = null;
+function tone(f, t0, d, type, g){
+  if (muted) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    var o = AC.createOscillator(), a = AC.createGain(), t = AC.currentTime + (t0 || 0);
+    o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
+    a.gain.setValueAtTime(g || 0.05, t); a.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(a); a.connect(AC.destination); o.start(t); o.stop(t + d + 0.02);
+  } catch(e){}
+}
+var sfx = {
+  click: function(){ tone(520, 0, 0.05, 'square', 0.03); },
+  lights: function(){ tone(90, 0, 0.5, 'sawtooth', 0.07); tone(60, 0.08, 0.6, 'square', 0.05); },
+  siren: function(){ for (var i = 0; i < 5; i++){ tone(760, i * 0.36, 0.18, 'sawtooth', 0.045); tone(560, i * 0.36 + 0.18, 0.18, 'sawtooth', 0.045); } },
+  burn: function(){ tone(140, 0, 0.7, 'sawtooth', 0.09); tone(70, 0.05, 0.9, 'square', 0.07); },
+  good: function(){ tone(523, 0, 0.14, 'triangle', 0.07); tone(659, 0.12, 0.14, 'triangle', 0.07); tone(784, 0.24, 0.3, 'triangle', 0.07); },
+  miss: function(){ tone(330, 0, 0.15, 'triangle', 0.06); tone(247, 0.15, 0.35, 'triangle', 0.06); },
+  clang: function(){ tone(196, 0, 0.5, 'square', 0.08); tone(293, 0, 0.35, 'sawtooth', 0.05); tone(98, 0.02, 0.7, 'square', 0.06); }
+};
+
+/* ---------- transport ---------- */
+function token(){ var t = store('snitch_token'); if (!t){ t = Math.random().toString(36).slice(2) + Date.now().toString(36); store('snitch_token', t); } return t; }
+function startLocal(){
+  if (net) net.leave();
+  var id = 'you', room = E.createRoom({ code: 'PRACTICE', emit: function(pid, v){ if (pid === id) onState(v); } });
+  net = { local: true, send: function(a){ room.act(id, a); }, leave: function(){ room.destroy(); net = null; } };
+  room.join(id, myName);
+  room.act(id, { type: 'settings', talk: 45 });
+  for (var i = 0; i < 6; i++) room.act(id, { type: 'addBot' });
+}
+function startOnline(first){
+  if (net) net.leave();
+  var ws, closed = false, tok = token(), tries = 0;
+  function open(msg){
+    var base = location.pathname.replace(/[^/]*$/, '');
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + base + 'ws');
+    ws.onopen = function(){ tries = 0; ws.send(JSON.stringify(msg)); };
+    ws.onmessage = function(e){
+      var m; try { m = JSON.parse(e.data); } catch(x){ return; }
+      if (m.t === 'state') onState(m.v);
+      else if (m.t === 'err'){ if (m.auth){ location.replace('../auth/login?next=snitch/'); return; } toast(m.m); if (m.fatal){ closed = true; ws.close(); net = null; V = null; render(); } }
+    };
+    ws.onclose = function(){
+      if (closed) return;
+      if (V && tries++ < 8) setTimeout(function(){ if (!closed) open({ t: 'join', code: V.code, name: myName, token: tok }); }, 1200 + tries * 400);
+      else if (!V){ toast('Could not reach the server.'); net = null; }
+    };
+  }
+  first.token = tok; first.name = myName;
+  net = { send: function(a){ if (ws && ws.readyState === 1) ws.send(JSON.stringify({ t: 'act', a: a })); },
+          leave: function(){ closed = true; try { ws.send(JSON.stringify({ t: 'leave' })); ws.close(); } catch(e){} net = null; } };
+  open(first);
+}
+function send(a){ if (net) net.send(a); }
+function leaveGame(){ if (net) net.leave(); V = null; cache = {}; chan = 'all'; lastChatN = 0; $('chatlog').innerHTML = ''; endHidden = false; peek = false; try { history.replaceState(null, '', location.pathname); } catch(e){} render(); }
+
+/* ---------- state ---------- */
+function lastH(){ return V.history[V.history.length - 1]; }
+function onState(v){
+  var prev = V; V = v; v._deadline = Date.now() + v.remaining;
+  if (prev && (prev.you.alive !== v.you.alive || (v.phase === 'end' && prev.phase !== 'end'))){ lastChatN = 0; $('chatlog').innerHTML = ''; }
+  if (!prev || prev.phase !== v.phase || prev.round !== v.round) phaseChange(prev);
+  render();
+}
+function phaseChange(prev){
+  stageTimers.forEach(clearTimeout); stageTimers = []; ds = null; stage = 3; claimSel = null;
+  if (V.phase === 'lobby'){ endHidden = false; roleSeen = ''; }
+  if (V.phase === 'roles'){ peek = false; endHidden = false; }
+  if (V.phase === 'plan') sfx.click();
+  if (V.phase === 'tips') sfx.lights();
+  if (V.phase === 'voteResult'){ if (lastH().shanked) sfx.clang(); }
+  if (V.phase === 'end'){ (V.winner === team() ? sfx.good : sfx.miss)(); }
+  if (V.phase === 'reveal'){
+    var h = lastH(), key = V.code + ':' + V.round;
+    if (revealKey !== key && V.remaining > 7500){
+      revealKey = key; stage = 0;
+      ds = { breakout: V.breakout - (h.outcome !== 'burn' ? 1 : 0), burns: V.burns - (h.outcome === 'burn' ? 1 : 0), warrants: V.warrants + (h.raid ? 1 : 0) };
+      var at = function(ms, fn){ stageTimers.push(setTimeout(function(){ fn(); render(); }, ms)); };
+      at(1700, function(){ stage = 1; if (h.raid){ ds.warrants--; sfx.siren(); } });
+      at(4400, function(){ stage = 2; ds = null; (h.outcome === 'burn' ? sfx.burn : h.outcome === 'clean' ? sfx.good : sfx.miss)(); });
+      at(6200, function(){ stage = 3; });
+    }
+  }
+}
+function team(){ return V.you.role === 'snitch' ? 'snitches' : 'inmates'; }
+function planSel(){
+  var k = V.code + ':' + V.round;
+  if (selKey !== k){ selKey = k; sel = { loc: null, crew: [], decoyId: null, decoyLoc: null }; }
+  return sel;
+}
+
+/* ---------- render ---------- */
+function render(){
+  var scr = !V ? 'menu' : V.phase === 'lobby' ? 'lobby' : 'game';
+  ['menu', 'lobby', 'game'].forEach(function(s){ $(s).classList.toggle('on', s === scr); });
+  document.body.style.overflow = scr === 'game' && window.innerWidth > 1080 ? 'hidden' : 'auto';
+  document.body.classList.toggle('veil', veil);
+  if (scr === 'lobby') renderLobby();
+  if (scr === 'game'){ renderHUD(); renderRoster(); renderMap(); renderAction(); renderSide(); }
+  renderOverlay();
+}
+function renderLobby(){
+  var n = V.players.length, c = V.config, host = V.you.host, seats = '';
+  for (var i = 0; i < c.max; i++){
+    var p = V.players[i];
+    seats += p ? '<div class="seat panel">' + av(p) + '<b>' + esc(p.name) + '</b><span class="tg' + (p.id === V.hostId ? ' sc' : '') + '">' + (p.id === V.hostId ? 'HOST' : p.bot ? 'BOT' : 'INMATE') + '</span>' +
+        (host && p.id !== V.you.id ? '<button class="x" data-act="kick" data-id="' + p.id + '" aria-label="Remove ' + esc(p.name) + '">&times;</button>' : '') + '</div>'
+      : '<div class="seat panel empty">OPEN CELL</div>';
+  }
+  var need = n < c.min ? 'Need ' + (c.min - n) + ' more to start.' : n + ' players: <b>' + c.snitches + (c.snitches === 1 ? ' snitch' : ' snitches') + '</b>, crew of <b>' + c.crew + '</b>' + (c.lifer ? ', <b>Lifer in play</b>' : '') + '.';
+  var online = !net || !net.local;
+  put('lobbyIn',
+    '<div class="lobby-head"><div><div class="eyebrow">' + (online ? 'Room code. Share it with the block.' : 'Practice block') + '</div><h1>' + (online ? 'THE HOLDING CELL' : 'YOU AGAINST THE BOTS') + '</h1></div>' +
+    (online ? '<div class="row"><span class="code">' + esc(V.code) + '</span><button class="btn sm ghost" data-act="copy">Copy Discord invite</button></div>' : '') + '</div>' +
+    '<div class="seats">' + seats + '</div>' +
+    '<div class="lobby-ctl panel"><div class="cfg">' + need + '</div><div class="row">' +
+    (host ? '<label class="cfg" for="talkSel">Yard talk</label><select id="talkSel" data-chg="talk">' + [45, 75, 120, 180].map(function(t){ return '<option value="' + t + '"' + (V.settings.talk === t ? ' selected' : '') + '>' + t + 's</option>'; }).join('') + '</select>' +
+      '<button class="chip' + (V.settings.lifer ? ' on' : '') + '" data-act="lifer">Lifer ' + (V.settings.lifer ? 'on' : 'off') + '</button>' +
+      '<button class="btn sm ghost" data-act="addBot"' + (n >= c.max ? ' disabled' : '') + '>Add bot</button>' +
+      '<button class="btn" data-act="start"' + (n < c.min ? ' disabled' : '') + '>Start the job</button>'
+      : '<span class="wait">Waiting for the host</span>') +
+    '<button class="btn sm ghost" data-act="leave">Leave</button></div></div>');
+}
+function slots(n, on, icon, popAt){
+  var s = ''; for (var i = 0; i < n; i++) s += '<span class="slot' + (i < on ? ' on' : '') + '">' + icon + '</span>'; return '<span class="slots">' + s + '</span>';
+}
+var PH = { roles: 'Roles', plan: 'The plan', talk: 'Yard talk', tips: 'Lights out', reveal: 'The raid', vote: 'Isolation vote', voteResult: 'Verdict', guess: 'Last guess', end: 'Case closed' };
+function renderHUD(){
+  var s = ds || V, r = ROLE[V.you.role] || ROLE.inmate;
+  put('hud',
+    '<div class="logo">SN<i>I</i>TCH</div>' +
+    '<div class="track t-break"><span class="lbl">Clean<br>jobs</span>' + slots(V.goal, s.breakout, IC.key) + '</div>' +
+    '<div class="track t-burn"><span class="lbl">Burned<br>stashes</span>' + slots(V.goal, s.burns, IC.flame) + '</div>' +
+    '<div class="track t-warr"><span class="lbl">Warden<br>warrants</span>' + slots(V.warrantsMax, s.warrants, IC.badge) + '</div>' +
+    '<span class="sp"></span>' +
+    (veil ? '<button class="rolechip" data-act="peek" title="Show your role card" style="color:var(--mute)">ROLE HIDDEN</button>'
+          : '<button class="rolechip ' + r.c + '" data-act="peek" title="Show your role card">' + r.n.toUpperCase() + (V.you.alive ? '' : ' / ISOLATION') + '</button>') +
+    '<div class="phase"><div class="pn">' + PH[V.phase] + '</div><div class="pr">ROUND ' + V.round + ' <span id="clock"></span></div><div class="tbar" id="tbar"><i></i></div></div>' +
+    '<button class="iconbtn wide' + (veil ? ' on' : '') + '" data-act="veil" title="Streamer mode. Hides your role and secret info while you share your screen on Discord">' + (veil ? 'SECRETS HIDDEN' : 'HIDE') + '</button>' +
+    '<button class="iconbtn" data-act="mute" title="Sound">' + (muted ? 'OFF' : 'SND') + '</button>' +
+    '<button class="iconbtn" data-act="help" title="How to play">?</button>' +
+    '<button class="iconbtn" data-act="leave" title="Leave game">X</button>');
+  tick();
+}
+function tick(){
+  if (!V || !$('clock')) return;
+  var left = Math.max(0, V._deadline - Date.now()), bar = $('tbar');
+  $('clock').textContent = V.phaseTotal ? ' / ' + Math.ceil(left / 1000) + 's' : '';
+  if (bar){ bar.firstChild.style.width = (V.phaseTotal ? 100 * left / V.phaseTotal : 0) + '%'; bar.classList.toggle('low', left < 8000 && V.phaseTotal > 0); }
+}
+setInterval(tick, 250);
+
+function canPick(p){
+  if (!V.you.alive && V.phase !== 'guess') return false;
+  if (V.phase === 'plan') return V.cur.sc === V.you.id && p.alive && p.id !== V.you.id;
+  if (V.phase === 'vote') return !V.you.vote && p.alive && p.id !== V.you.id;
+  if (V.phase === 'guess') return V.you.role === 'snitch' && !V.you.guess && p.role !== 'snitch';
+  return false;
+}
+function cardHTML(p, staticCard){
+  var c = V.cur || {}, t = '', cls = 'card', s = V.phase === 'plan' && c.sc === V.you.id ? planSel() : null;
+  var inRound = ['plan', 'talk', 'tips', 'reveal', 'vote', 'voteResult'].indexOf(V.phase) >= 0;
+  if (inRound && c.sc === p.id){ t += '<span class="tg sc">SHOT CALLER</span>'; cls += ' issc'; }
+  if (inRound && c.crew && c.crew.indexOf(p.id) >= 0) t += '<span class="tg crew">CREW</span>';
+  var open = !p.alive || V.phase === 'end';
+  if (veil && !open) t += '';
+  else if (p.role === 'snitch') t += '<span class="tg snitch">SNITCH</span>';
+  else if (p.role === 'lifer') t += '<span class="tg lifer">LIFER</span>';
+  else if (p.role === 'inmate' && (!p.alive || V.phase === 'end')) t += '<span class="tg">LOYAL</span>';
+  if (!p.alive) t += '<span class="tg">IN ISOLATION</span>';
+  if (p.bot) t += '<span class="tg">BOT</span>';
+  if (!p.connected && !p.bot) t += '<span class="tg">AWAY</span>';
+  if (p.done && !staticCard) t += '<span class="tg ok">READY</span>';
+  if (p.id === V.you.id) cls += ' me';
+  if (!p.alive) cls += ' dead';
+  if (!staticCard && canPick(p)) cls += ' can';
+  if (s && s.crew.indexOf(p.id) >= 0) cls += ' picked';
+  if (V.phase === 'vote' && V.you.vote === p.id) cls += ' picked';
+  return '<button class="' + cls + '" ' + (staticCard ? 'tabindex="-1"' : 'data-act="card" data-id="' + p.id + '"') + '>' + av(p) +
+    '<span><span class="nm">' + esc(p.name) + (p.id === V.you.id ? ' (you)' : '') + '</span><span class="tags">' + t + '</span></span></button>';
+}
+function renderRoster(){
+  put('roster', '<h2>The block. ' + V.config.snitches + (V.config.snitches === 1 ? ' snitch' : ' snitches') + (V.config.lifer ? ', 1 lifer' : '') + '</h2>' + V.players.map(function(p){ return cardHTML(p); }).join(''));
+}
+function renderMap(){
+  var map = $('map'), c = V.cur || {}, h = V.history.length ? lastH() : null;
+  var showRound = h && h.round === V.round && ['reveal', 'vote', 'voteResult'].indexOf(V.phase) >= 0;
+  var mySC = V.phase === 'plan' && c.sc === V.you.id && V.you.alive, s = mySC ? planSel() : null;
+  map.classList.toggle('night', V.phase === 'tips' || (V.phase === 'reveal' && stage < 3));
+  LOCS.forEach(function(l){
+    var g = map.querySelector('[data-loc="' + l + '"]'), cls = 'room', st = '', stamp = '';
+    var canTip = V.phase === 'tips' && V.you.alive && V.you.role === 'snitch' && !veil;
+    if (mySC || canTip) cls += ' pick';
+    if (s){ if (s.loc === l){ cls += ' sel'; st = 'STASH GOES HERE'; } else if (s.decoyId && s.decoyLoc === l){ cls += ' fake'; st = 'DECOY ROOM'; } }
+    if ((V.phase === 'talk' || V.phase === 'tips') && !veil){
+      if (V.you.plan && V.you.plan.loc === l){ cls += ' intel'; st = 'YOUR STASH'; }
+      else if (V.you.plan && V.you.plan.decoy && V.you.plan.decoy.loc === l){ cls += ' fake'; st = 'YOUR DECOY'; }
+      else if (V.you.brief === l){ cls += ' intel'; st = 'YOUR INTEL'; }
+    }
+    if (canTip && V.you.tip === l){ cls += ' sel'; st = 'RAID THIS ROOM'; }
+    if (showRound){
+      if (stage >= 1 && h.raid === l){ cls += ' raid'; st = 'GUARDS INSIDE'; }
+      if (stage >= 2 && h.raid === l){ cls += h.outcome === 'burn' ? ' burn' : ' empty'; stamp = h.outcome === 'burn' ? 'BURNED' : 'NOTHING'; st = h.outcome === 'burn' ? 'STASH FOUND' : 'EMPTY ROOM'; }
+      if (stage >= 3 && h.real === l){ cls += ' real'; if (h.outcome !== 'burn') st = 'STASH WAS HERE'; }
+    }
+    if (g.getAttribute('class') !== cls) g.setAttribute('class', cls);
+    g.querySelector('.st').textContent = st;
+    g.querySelector('.stamp').textContent = stamp;
+  });
+  var txt = '', k = '';
+  if (V.phase === 'roles') txt = 'CHECK YOUR CARD';
+  else if (V.phase === 'plan') txt = c.sc === V.you.id ? 'YOU ARE THE SHOT CALLER' : pl(c.sc).name.toUpperCase() + ' IS PLANNING THE JOB';
+  else if (V.phase === 'talk') txt = 'YARD TALK';
+  else if (V.phase === 'tips') txt = 'LIGHTS OUT';
+  else if (V.phase === 'reveal'){
+    if (stage === 0) txt = 'LIGHTS OUT';
+    else if (stage === 1){ txt = h.raid ? 'GUARDS RAID THE ' + LN[h.raid].toUpperCase() : 'NO RAID TONIGHT'; k = h.raid ? 'cop' : ''; }
+    else if (stage === 2){ txt = h.outcome === 'burn' ? 'STASH BURNED' : h.outcome === 'empty' ? 'EMPTY ROOM. WARRANT WASTED' : 'THE JOB IS CLEAN'; k = h.outcome === 'burn' ? 'hot' : 'cool'; }
+    else { txt = 'THE STASH WAS IN THE ' + LN[h.real].toUpperCase(); k = h.outcome === 'burn' ? 'hot' : 'cool'; }
+  }
+  else if (V.phase === 'vote') txt = 'WHO GOES TO ISOLATION?';
+  else if (V.phase === 'voteResult') txt = h.shanked ? pl(h.shanked.id).name.toUpperCase() + ' GOES TO ISOLATION' : 'NOBODY GOES TO ISOLATION';
+  else if (V.phase === 'guess') txt = 'THE SNITCHES HUNT THE LIFER';
+  else if (V.phase === 'end') txt = V.winner === 'inmates' ? 'THE BLOCK WALKS' : 'LOCKDOWN';
+  var b = $('banner');
+  if (cache.banner !== txt + k){ cache.banner = txt + k; b.className = 'banner ' + k; b.innerHTML = '<span class="in">' + esc(txt) + '</span>'; }
+}
+function roomBtns(act, on, skip, cls){
+  return LOCS.filter(function(l){ return l !== skip; }).map(function(l){ return '<button class="chip ' + (cls || '') + (on === l ? ' on' : '') + '" data-act="' + act + '" data-loc="' + l + '">' + LN[l] + '</button>'; }).join('');
+}
+function doneCount(){ var a = V.players.filter(function(p){ return p.alive; }); return a.filter(function(p){ return p.done; }).length + ' of ' + a.length; }
+function renderAction(){
+  var c = V.cur || {}, y = V.you, h = V.history.length ? lastH() : null, o = '';
+  var hole = '<h3>You are in Isolation</h3><span class="comms">DISCORD: MUTE YOUR MIC</span><p>You are out of the job, but you still win or lose with your side. No talking to the living. Your chat only reaches other players in Isolation.</p>';
+  var cur = c, onRec = recordLines(cur.claims, cur.scClaim, cur.sc, cur.crew || []);
+  if (V.phase === 'roles') o = '<h3>Roles are dealt</h3><p>Check your card. Keep your screen to yourself.</p><span class="wait">Waiting for everyone to get ready</span>';
+  else if (V.phase === 'plan'){
+    if (c.sc === y.id){
+      var s = planSel(), ok = s.loc && s.crew.length === c.crewSize && (!s.decoyId || (s.decoyLoc && s.decoyLoc !== s.loc));
+      o = '<h3>You call the shots</h3><p>Hide tonight\'s stash and brief your crew. If you smell a rat, feed one crew member a fake room and see if the guards show up there.</p>' +
+        '<div class="step"><label>1. Stash room</label><div class="chips">' + roomBtns('loc', s.loc) + '</div></div>' +
+        '<div class="step"><label>2. Crew ' + s.crew.length + ' of ' + c.crewSize + '</label><div class="chips">' + V.players.filter(function(p){ return p.alive && p.id !== y.id; }).map(function(p){
+          var on = s.crew.indexOf(p.id) >= 0; return '<button class="chip' + (on ? ' on' : '') + '" data-act="crew" data-id="' + p.id + '"' + (!on && s.crew.length >= c.crewSize ? ' disabled' : '') + '>' + esc(p.name) + '</button>'; }).join('') + '</div></div>' +
+        '<div class="step"><label>3. Decoy, optional</label><div class="chips"><button class="chip blue' + (!s.decoyId ? ' on' : '') + '" data-act="decoy" data-id="">No decoy</button>' +
+          s.crew.map(function(id){ return '<button class="chip blue' + (s.decoyId === id ? ' on' : '') + '" data-act="decoy" data-id="' + id + '">Lie to ' + pn(id) + '</button>'; }).join('') + '</div></div>' +
+        (s.decoyId ? '<div class="step"><label>Fake room</label><div class="chips">' + roomBtns('dloc', s.decoyLoc, s.loc, 'blue') + '</div></div>' : '') +
+        '<div class="foot"><button class="btn" data-act="lock"' + (ok ? '' : ' disabled') + '>Lock in the plan</button></div>';
+    } else o = (y.alive ? '' : hole) + '<h3>' + pn(c.sc) + ' is planning the job</h3><p>The Shot Caller is hiding the stash and choosing a crew of ' + c.crewSize + '. Only the crew hears where it is, and one of them might be fed a lie.</p><span class="wait">Waiting for the plan</span>';
+  }
+  else if (V.phase === 'talk'){
+    if (!y.alive) o = hole;
+    else if (y.plan) o = '<h3>Your plan is in motion</h3><div class="lines secret"><span>Stash: <b>' + LN[y.plan.loc] + '</b></span><span>Crew: <b>' + names(c.crew) + '</b></span><span>' + (y.plan.decoy ? 'Decoy: <span class="b">' + pn(y.plan.decoy.id) + ' was told ' + LN[y.plan.decoy.loc] + '</span>' : 'No decoy this round') + '</span></div><p>If the guards hit a room, you know exactly who heard about it.</p>';
+    else if (y.brief) o = '<h3>The Shot Caller briefed you</h3><div class="intel-box secret">' + LN[y.brief].toUpperCase() + '</div><p>That is where ' + pn(c.sc) + ' says the stash is. It might be the truth. It might be a trap to see if you talk.</p>';
+    else o = '<h3>You were not briefed</h3><p>' + pn(c.sc) + ' told <b>' + names(c.crew) + '</b> where the stash is. Listen to what they claim and remember it.</p>';
+    if (y.alive) o += '<span class="comms">DISCORD: TALK IT OUT IN VOICE</span>' + (onRec ? '<div class="lines">' + onRec + '</div>' : '') + claimUI();
+    if (y.alive) o += '<div class="foot">' + (pl(y.id).done ? '<span class="wait">Ready. Waiting for the yard (' + doneCount() + ')</span>' : '<button class="btn" data-act="ready">Done talking</button><span class="note">Lights go out when everyone is ready or the clock runs out.</span>') + '</div>';
+  }
+  else if (V.phase === 'tips'){
+    if (!y.alive) o = hole;
+    else if (y.role === 'snitch' && !veil){
+      var mt = y.mateTips || {}, ml = Object.keys(mt).map(function(id){ return '<span>' + pn(id) + ': <b>' + (mt[id] ? (mt[id] === 'quiet' ? 'staying quiet' : 'raid ' + LN[mt[id]]) : 'deciding') + '</b></span>'; }).join('');
+      o = '<div class="snitchbar"><h3 class="r-snitch">Tip the warden</h3><p>Pick the room the guards should raid, or stay quiet. A raid costs a warrant. The warden has ' + V.warrants + ' left. With more than one snitch, the room with the most tips gets raided. Use the snitches only chat line to agree on a room. Inmates do nothing right now. If you do not pick before the clock runs out, you stay quiet.</p>' +
+        '<div class="chips">' + roomBtns('tip', y.tip, null, 'redc') + '<button class="chip' + (y.tip === 'quiet' ? ' on' : '') + '" data-act="tip" data-loc="quiet">Stay quiet</button></div>' +
+        (ml ? '<div class="lines" style="margin-top:8px">' + ml + '</div>' : '') + '</div>';
+    } else o = '<h3>Lights out</h3><p>' + (V.config.snitches === 1 ? 'The snitch is deciding whether to talk to the warden.' : 'The snitches are deciding whether to talk to the warden.') + ' There is nothing for you to do. Sit tight and see if the guards show up.</p><span class="wait">Waiting for the night to pass</span>';
+    if (y.alive) o = '<span class="comms">DISCORD: QUIET ON COMMS</span>' + o;
+  }
+  else if (V.phase === 'reveal'){
+    if (stage === 0) o = '<h3>Lights out</h3><p>The block goes dark. If anyone talked, the guards are already moving.</p>';
+    else {
+      o = '<h3>' + (h.raid ? 'Guards raid the ' + LN[h.raid] : 'No raid tonight') + '</h3><div class="lines">';
+      if (stage >= 2) o += h.outcome === 'burn' ? '<span class="r">They found the stash. Somebody who knew the room talked.</span>' : h.outcome === 'empty' ? '<span class="b">The room was empty. The warden wasted a warrant, and the job is clean.</span>' : '<span class="g">Nobody talked, or nobody knew. The job is clean.</span>';
+      if (stage >= 3){
+        o += '<span>Shot Caller: <b>' + pn(h.sc) + '</b>. Crew: <b>' + names(h.crew) + '</b>.</span>';
+        if (h.myBrief) o += '<span>You were told <b>' + LN[h.myBrief] + '</b>. ' + (h.myBrief === h.real ? 'That was the truth.' : 'That was a decoy.') + '</span>';
+        if (h.decoy && h.sc === V.you.id) o += '<span class="b secret">Your decoy: ' + pn(h.decoy) + ' heard ' + LN[h.briefs[h.decoy]] + '.' + (h.raid === h.briefs[h.decoy] ? ' The guards went straight there.' : '') + '</span>';
+        o += onRec;
+      }
+      o += '</div>';
+      if (stage >= 3) o += claimUI();
+    }
+  }
+  else if (V.phase === 'vote'){
+    if (!y.alive) o = hole + '<span class="wait">The block is voting (' + doneCount() + ')</span>';
+    else if (y.vote) o = '<h3>Vote cast</h3><p>You voted ' + (y.vote === 'skip' ? 'to send nobody' : 'for <b>' + pn(y.vote) + '</b>') + '.</p><span class="wait">Waiting for the block (' + doneCount() + ')</span>';
+    else o = '<h3>Send someone to Isolation?</h3><p>The guards hit the ' + LN[h.raid] + '. ' + (h.outcome === 'burn' ? 'Only ' + pn(h.sc) + ' and the crew knew the real room.' : 'It was not the real room. Did someone get fed that room as a decoy, or was it a blind guess?') + ' A majority sends one player to Isolation and shows their role.</p>' +
+      '<div class="chips">' + V.players.filter(function(p){ return p.alive && p.id !== y.id; }).map(function(p){ return '<button class="chip redc" data-act="vote" data-id="' + p.id + '">' + esc(p.name) + '</button>'; }).join('') + '<button class="chip" data-act="vote" data-id="skip">Nobody</button></div>';
+    if (y.alive) o += (onRec ? '<div class="lines" style="margin-top:10px">' + onRec + '</div>' : '') + claimUI();
+  }
+  else if (V.phase === 'voteResult'){
+    var vs = h.votes || {}, tally = {};
+    Object.keys(vs).forEach(function(v){ (tally[vs[v]] = tally[vs[v]] || []).push(v); });
+    o = '<h3>' + (h.shanked ? pn(h.shanked.id) + ' was ' + (h.shanked.role === 'snitch' ? 'a snitch' : 'loyal') : 'No majority') + '</h3><div class="lines">' +
+      Object.keys(tally).sort(function(a, b){ return tally[b].length - tally[a].length; }).map(function(t){ return '<span><b>' + (t === 'skip' ? 'Nobody' : pn(t)) + '</b> (' + tally[t].length + '): ' + names(tally[t]) + '</span>'; }).join('') + '</div>';
+  }
+  else if (V.phase === 'guess'){
+    if (y.role === 'snitch' && !y.guess) o = '<div class="snitchbar"><h3 class="r-snitch">One last shot</h3><p>The block is about to win. Name the Lifer and you steal it. Most votes among the snitches decides.</p><div class="chips">' +
+      V.players.filter(function(p){ return p.role !== 'snitch'; }).map(function(p){ return '<button class="chip redc" data-act="guess" data-id="' + p.id + '">' + esc(p.name) + '</button>'; }).join('') + '</div></div>';
+    else o = '<h3>The snitches get one guess</h3><p>The block has the win in hand, but if the snitches name the Lifer correctly, they steal it.</p><span class="wait">Waiting for the guess</span>';
+  }
+  else if (V.phase === 'end') o = '<h3>Case closed</h3><div class="foot"><button class="btn" data-act="showEnd">Open the case file</button></div>';
+  put('action', o);
+}
+function recordLines(claims, scClaim, sc, crew){
+  var o = ''; claims = claims || {};
+  crew.forEach(function(id){ var c = claims[id]; if (c) o += '<span>On record, ' + pn(id) + ': told <b>' + LN[c.loc] + '</b>' + (c.pre ? ' (said before the raid)' : ' (said after the raid)') + '</span>'; });
+  if (scClaim) o += '<span>On record, ' + pn(sc) + ' (caller): ' + (scClaim.none ? '<b>no decoy</b>' : 'fed <b>' + pn(scClaim.id) + '</b> the fake room <b>' + LN[scClaim.loc] + '</b>') + '</span>';
+  return o;
+}
+function claimUI(){
+  var c = V.cur, y = V.you, o = '';
+  if (!c || !y.alive || !c.crew) return '';
+  var after = V.phase === 'reveal' || V.phase === 'vote';
+  if (c.crew.indexOf(y.id) >= 0 && !(c.claims || {})[y.id])
+    o += '<div class="step"><label>Go on record</label><div><div class="chips">' + LOCS.map(function(l){ return '<button class="chip" data-act="claim" data-loc="' + l + '">I was told ' + LN[l] + '</button>'; }).join('') +
+      '</div><p class="note" style="margin:6px 0 0">Optional. Posts your claim for the whole block and saves it in the case file. You can lie. ' + (after ? '' : 'A claim made before the raid carries more weight.') + '</p></div></div>';
+  if (c.sc === y.id && !c.scClaim && after)
+    o += '<div class="step"><label>Go on record</label><div><div class="chips"><button class="chip" data-act="scNone">I used no decoy</button>' +
+      c.crew.map(function(id){ return '<button class="chip blue' + (claimSel === id ? ' on' : '') + '" data-act="scWho" data-id="' + id + '">I lied to ' + pn(id) + '</button>'; }).join('') + '</div>' +
+      (claimSel ? '<div class="chips" style="margin-top:6px">' + LOCS.map(function(l){ return '<button class="chip blue" data-act="scLoc" data-loc="' + l + '">Fake room: ' + LN[l] + '</button>'; }).join('') + '</div>' : '') +
+      '<p class="note" style="margin:6px 0 0">Optional. Tell the block what you did with your decoy. You can lie here too.</p></div></div>';
+  return o;
+}
+function caseHTML(h, full){
+  var oc = { burn: 'BURNED', empty: 'EMPTY RAID', clean: 'CLEAN' }[h.outcome];
+  var s = '<div class="case"><div class="ch"><span>ROUND ' + h.round + '</span><span class="o-' + h.outcome + '">' + oc + '</span></div>' +
+    '<div><span class="k">Caller</span> ' + pn(h.sc) + '</div><div><span class="k">Crew</span> ' + names(h.crew) + '</div>' +
+    '<div><span class="k">Stash</span> ' + LN[h.real] + ' <span class="k">Raid</span> ' + (h.raid ? LN[h.raid] : 'none') + '</div>';
+  if (h.briefs){ h.crew.forEach(function(id){ if (h.briefs[id] !== h.real) s += '<div class="mine"><span class="k">Decoy</span> ' + pn(id) + ' was told ' + LN[h.briefs[id]] + '</div>'; }); }
+  else if (h.myBrief) s += '<div class="mine"><span class="k">You heard</span> ' + LN[h.myBrief] + (h.myBrief !== h.real ? ' (decoy)' : '') + '</div>';
+  if (full && h.tips){ var t = V.players.filter(function(p){ return p.role === 'snitch' && h.tips[p.id] && h.tips[p.id] !== 'quiet'; }).map(function(p){ return esc(p.name) + ' tipped ' + LN[h.tips[p.id]]; }); if (t.length) s += '<div class="o-burn"><span class="k">Tips</span> ' + t.join(', ') + '</div>'; }
+  h.crew.forEach(function(id){ var c = (h.claims || {})[id]; if (c) s += '<div><span class="k">' + (c.pre ? 'Said before' : 'Said after') + '</span> ' + pn(id) + ': told ' + LN[c.loc] + '</div>'; });
+  if (h.scClaim) s += '<div><span class="k">Caller says</span> ' + (h.scClaim.none ? 'no decoy' : 'lied to ' + pn(h.scClaim.id) + ' (' + LN[h.scClaim.loc] + ')') + '</div>';
+  if (h.accuse) s += '<div class="o-burn"><span class="k">Bait taken</span> the raid hit the room ' + pn(h.accuse) + ' was fed</div>';
+  if (h.shanked) s += '<div><span class="k">Isolation</span> ' + pn(h.shanked.id) + ' (' + (h.shanked.role === 'snitch' ? 'snitch' : 'loyal') + ')</div>';
+  return s + '</div>';
+}
+function visibleHistory(){ return V.history.filter(function(h){ return !(V.phase === 'reveal' && h.round === V.round && stage < 3); }); }
+function renderSide(){
+  var log = $('chatlog'), stick = log.scrollHeight - log.scrollTop - log.clientHeight < 60, add = '';
+  if (V.chat.length && V.chat[V.chat.length - 1].n < lastChatN){ lastChatN = 0; log.innerHTML = ''; }
+  V.chat.forEach(function(m){
+    if (m.n <= lastChatN) return; lastChatN = m.n;
+    if (m.sys){ add += '<div class="msg sys">' + esc(m.text) + '</div>'; return; }
+    var k = m.ch === 'hole' ? ' hole' : m.ch === 'snitch' ? ' sn secret' : '', tg = m.ch === 'hole' ? ' (Isolation)' : m.ch === 'snitch' ? ' (snitch line)' : '';
+    add += '<div class="msg' + k + (m.from === V.you.id ? ' mine' : '') + '"><b>' + esc(m.name) + tg + '</b> ' + esc(m.text) + '</div>';
+  });
+  var canSn = V.you.role === 'snitch' && V.you.alive && V.phase !== 'end' && V.phase !== 'lobby' && !veil;
+  if (!canSn) chan = 'all';
+  $('chanbar').hidden = !canSn || tab !== 'chat';
+  Array.prototype.forEach.call($('chanbar').children, function(b){ b.classList.toggle('on', b.dataset.ch === chan); });
+  var ci = $('chatIn'); ci.classList.toggle('snin', chan === 'snitch');
+  ci.placeholder = chan === 'snitch' ? 'Snitches only. Inmates never see this' : (!V.you.alive && V.phase !== 'end' ? 'Isolation chat. Only Isolation reads this' : 'Message everyone');
+  if (add){ log.insertAdjacentHTML('beforeend', add); if (stick) log.scrollTop = log.scrollHeight; }
+  var hs = visibleHistory();
+  put('casefile', hs.length ? hs.slice().reverse().map(function(h){ return caseHTML(h); }).join('') : '<p class="note">Nothing on file yet. Every round lands here: who called it, who was briefed, and where the guards went.</p>');
+  $('chatlog').hidden = tab !== 'chat'; $('casefile').hidden = tab !== 'case'; $('chatform').style.visibility = tab === 'chat' ? 'visible' : 'hidden';
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function(t){ t.classList.toggle('on', t.dataset.tab === tab); });
+}
+function roleCardHTML(first){
+  var r = ROLE[V.you.role], mates = V.players.filter(function(p){ return p.role === 'snitch' && p.id !== V.you.id; });
+  var m = '';
+  if (V.you.role === 'snitch') m = '<div class="mates">' + (mates.length ? 'Fellow snitches: ' + names(mates.map(function(p){ return p.id; })) : 'You are the only snitch. Nobody has your back.') + '</div>';
+  if (V.you.role === 'lifer') m = '<div class="mates">The snitches: ' + names(mates.map(function(p){ return p.id; })) + '</div>';
+  return '<div class="rolecard ' + r.c + '"><div class="eyebrow">Your role. Eyes only.</div><div class="glyph">' + r.g + '</div><div class="big">' + r.n.toUpperCase() + '</div><p>' + r.t + '</p>' + m +
+    '<div style="margin-top:16px"><button class="btn" data-act="' + (first ? 'roleReady' : 'closePeek') + '">' + (first ? 'I am ready' : 'Close') + '</button></div></div>';
+}
+var REASON = {
+  burns: 'Three stashes burned. The warden knew every move.', breakout: 'Three clean jobs. The block walks out the front gate.',
+  warrants: 'The warden ran out of warrants. Nobody upstairs believes the snitches anymore.', caught: 'Every snitch is in Isolation.',
+  lifer: 'The block had it won, but the snitches named the Lifer and stole it.', wipeout: 'There are no loyal inmates left standing.'
+};
+var RULES = (function(){
+  var rows = ''; for (var n = E.MIN_P; n <= E.MAX_P; n++){ var t = E.TABLE[n]; rows += '<tr><td>' + n + '</td><td>' + (n - t.s) + '</td><td>' + t.s + '</td><td>' + t.c + '</td><td>' + (n >= 7 ? 'Yes' : 'No') + '</td></tr>'; }
+  return '<div class="rules">' +
+  '<h3>The idea</h3><p>Everyone is a prisoner planning a breakout. A few players are secretly <b class="r-snitch">snitches</b> who work for the warden. Nobody knows who they are. The inmates try to pull off the breakout. The snitches try to ruin it without getting caught.</p>' +
+  '<p>The warden is not a player. The game plays the warden and sends the guards.</p>' +
+
+  '<h3>The teams</h3><ul>' +
+  '<li><b class="r-inmate">Inmates</b> are most of the table. They want clean jobs. They do not know who anyone is.</li>' +
+  '<li><b class="r-snitch">Snitches</b> are a small group. They know each other. They want the guards to find the stash.</li>' +
+  '<li><b class="r-lifer">The Lifer</b> is one special inmate in games of 7 or more. The Lifer knows who the snitches are, but has to hide that.</li></ul>' +
+  '<p>Your role card shows at the start. Tap your role in the top bar to see it again.</p>' +
+
+  '<h3>One round, step by step</h3><ol>' +
+  '<li><b>The plan.</b> One player is the <b>Shot Caller</b> this round. They hide the stash in one of four rooms: Medic, Big Cage, VIP Room or Armory. Then they pick a <b>crew</b> and tell them the room. Nobody else is told.</li>' +
+  '<li><b>The trap.</b> The Shot Caller may lie to <b>one</b> crew member and name a wrong room. This fake room is called a <b>decoy</b>. The crew member cannot tell if they got the truth or the lie.</li>' +
+  '<li><b>Yard talk.</b> Everyone talks it out on Discord. Crew members can say what room they heard, keep quiet, or lie. Press <b>Done talking</b> when you are ready.</li>' +
+  '<li><b>Lights out.</b> The block goes dark. Inmates do nothing and wait. In secret, each snitch picks a room to send the guards to, or stays quiet.</li>' +
+  '<li><b>The raid.</b> The game shows where the guards went, then shows where the stash really was.</li>' +
+  '<li><b>The vote.</b> If the guards raided any room, everyone votes on who to send to Isolation.</li></ol>' +
+  '<p>Then the next player becomes Shot Caller and a new round starts.</p>' +
+
+  '<h3>What can happen in a raid</h3><ul>' +
+  '<li><b class="r-snitch">Guards find the stash.</b> The stash is burned. One point for the snitches.</li>' +
+  '<li><b style="color:var(--blue)">Guards raid the wrong room.</b> Clean job. One point for the inmates, and the warden wasted a warrant.</li>' +
+  '<li><b style="color:var(--green)">No raid.</b> Clean job. One point for the inmates.</li></ul>' +
+
+  '<h3>How to win</h3><ul>' +
+  '<li><b class="r-inmate">Inmates win</b> with 3 clean jobs, or by sending every snitch to Isolation.</li>' +
+  '<li><b class="r-snitch">Snitches win</b> with 3 burned stashes.</li></ul>' +
+  '<p>A game lasts 5 rounds at most. The top bar shows the score.</p>' +
+
+  '<h3>Warrants</h3><p>The warden only has <b>4 warrants</b>. Every raid uses one, hit or miss. So snitches cannot just guess every round. If the warden has too few warrants left to reach 3 burns, the inmates win right away.</p>' +
+
+  '<h3>Isolation</h3><p>After a raid, everyone votes for one player or for nobody. If <b>more than half</b> of the players pick the same person, that person goes to Isolation and their team is shown to everyone.</p><ul>' +
+  '<li>A player in Isolation is out of the rounds. They cannot be Shot Caller, join a crew, tip, or vote.</li>' +
+  '<li>They still win or lose with their team.</li>' +
+  '<li>They should mute on Discord. They get their own chat with other isolated players.</li>' +
+  '<li>Sending a loyal inmate to Isolation hurts the inmates, so do not vote without a reason.</li></ul>' +
+
+  '<h3>If you are the Shot Caller</h3><ul>' +
+  '<li>Brief players you trust. Any snitch you brief can burn the stash.</li>' +
+  '<li>If you suspect someone, put them on the crew and give them the fake room. If the guards raid that fake room, that player almost surely talked.</li>' +
+  '<li>After the raid you can go on record and tell everyone who got the fake room.</li>' +
+  '<li>A snitch can be Shot Caller too. Do not trust the caller just because they are the caller.</li></ul>' +
+
+  '<h3>If you are on the crew</h3><ul>' +
+  '<li>You see one room. It is the real room, or it is a decoy. You do not know which.</li>' +
+  '<li>Use <b>Go on record</b> to post the room you heard. A claim made before the raid is stronger proof than one made after.</li>' +
+  '<li>If two crew members heard different rooms, one of them got the decoy.</li></ul>' +
+
+  '<h3>If you are a snitch</h3><ul>' +
+  '<li>At lights out, pick the room to raid or stay quiet. If snitches pick different rooms, the room with the most picks gets raided.</li>' +
+  '<li>Only raid when you know the room. You know it if you are on the crew, if you are the Shot Caller, or if a fellow snitch tells you.</li>' +
+  '<li>Careful: your room may be a decoy. If the guards hit a fake room that only you heard, you are caught.</li>' +
+  '<li>Use the <b>Snitches only</b> switch above the chat to talk in secret with the other snitches. Inmates never see it.</li>' +
+  '<li>You can stay quiet for a round to look loyal, but the inmates only need 3 clean jobs.</li></ul>' +
+
+  '<h3>If you are the Lifer</h3><ul>' +
+  '<li>You know the snitches. Help the inmates without making it obvious.</li>' +
+  '<li>If the inmates win, the snitches get <b>one guess</b> at who the Lifer is. If they guess you, the snitches win instead.</li></ul>' +
+
+  '<h3>How to catch a snitch</h3><ul>' +
+  '<li><b>The stash burned.</b> Only the Shot Caller and the crew who heard the real room could have talked. Everyone else is clear for that round.</li>' +
+  '<li><b>The guards hit a decoy room.</b> Only one player heard that room. It was them, or a snitch made a lucky guess.</li>' +
+  '<li><b>Stories do not match.</b> Check the Case file tab. It keeps every round: who called it, who was briefed, where the guards went, and what people said on record.</li></ul>' +
+
+  '<h3>Chat and Discord</h3><ul>' +
+  '<li><b>Voice:</b> do your talking on Discord. Stay quiet during lights out.</li>' +
+  '<li><b>Yard chat:</b> text that everyone alive can read.</li>' +
+  '<li><b>Snitch line:</b> text only snitches can read.</li>' +
+  '<li><b>Isolation chat:</b> text only isolated players can read.</li>' +
+  '<li><b>Sharing your screen?</b> Press HIDE in the top bar first. It hides your role and your secret info. If you are a snitch, you have to turn HIDE off to tip the warden.</li></ul>' +
+
+  '<h3>Table sizes</h3><div style="overflow-x:auto"><table class="rt"><thead><tr><th>Players</th><th>Inmates</th><th>Snitches</th><th>Crew size</th><th>Lifer</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+  '<p class="note">The Lifer counts as one of the inmates. The host can turn the Lifer off in the lobby.</p></div>';
+})();
+function renderOverlay(){
+  var o = '';
+  if (helpOpen) o = '<div class="sheet panel"><div class="row" style="justify-content:space-between"><div><div class="eyebrow">Field manual</div><h2 style="margin:4px 0 12px">How to play Snitch</h2></div><button class="btn sm ghost" data-act="help">Close</button></div>' + RULES + '<div class="foot" style="margin-top:16px"><button class="btn" data-act="help">Got it</button></div></div>';
+  else if (V && V.phase === 'roles' && roleSeen !== V.code + V.you.role + V.players.length && !pl(V.you.id).done) o = roleCardHTML(true);
+  else if (V && peek && V.you.role) o = roleCardHTML(false);
+  else if (V && V.phase === 'end' && !endHidden){
+    var won = V.winner === team();
+    o = '<div class="sheet panel"><span class="verdict ' + (won ? 'r-inmate' : 'r-snitch') + '" style="color:' + (won ? 'var(--green)' : 'var(--red)') + '">' + (won ? 'YOU WIN' : 'YOU LOSE') + '</span>' +
+      '<h1 class="win-' + V.winner + '">' + (V.winner === 'inmates' ? 'THE BLOCK WALKS' : 'LOCKDOWN') + '</h1><p style="font-size:18px;margin:0">' + REASON[V.reason] + '</p>' +
+      (V.guess && V.guess.target ? '<p class="note" style="margin-top:6px">The snitches guessed ' + pn(V.guess.target) + ' as the Lifer. ' + (V.guess.correct ? 'They were right.' : 'They were wrong.') + '</p>' : '') +
+      '<h2>Who was who</h2><div class="grid-roles">' + V.players.map(function(p){ return cardHTML(p, true); }).join('') + '</div>' +
+      '<h2>The full case file</h2><div class="cases">' + V.history.map(function(h){ return caseHTML(h, true); }).join('') + '</div>' +
+      '<div class="foot" style="margin-top:18px">' + (V.you.host ? '<button class="btn" data-act="again">Run it back</button>' : '<span class="wait">Waiting for the host to run it back</span>') +
+      '<button class="btn ghost" data-act="hideEnd">Look at the board</button><button class="btn ghost" data-act="leave">Leave</button></div></div>';
+  }
+  var el = $('overlay');
+  if (put('overlay', o)) el.scrollTop = 0;
+  el.classList.toggle('on', !!o);
+}
+
+/* ---------- input ---------- */
+var steamName = '';
+function getName(){ if (steamName){ myName = steamName; return; } myName = ($('nameIn').value || '').trim().slice(0, 16) || 'Inmate ' + (100 + Math.floor(Math.random() * 900)); store('snitch_name', myName); }
+function toggleCrew(id){
+  var s = planSel(), i = s.crew.indexOf(id);
+  if (i >= 0){ s.crew.splice(i, 1); if (s.decoyId === id){ s.decoyId = null; s.decoyLoc = null; } }
+  else if (s.crew.length < V.cur.crewSize) s.crew.push(id);
+}
+function pickRoom(l){
+  if (V.phase === 'plan' && V.cur.sc === V.you.id){ var s = planSel(); s.loc = l; if (s.decoyLoc === l) s.decoyLoc = null; sfx.click(); render(); }
+  else if (V.phase === 'tips' && V.you.alive && V.you.role === 'snitch' && !veil){ sfx.click(); send({ type: 'tip', choice: l }); }
+}
+document.addEventListener('click', function(e){
+  var t = e.target.closest('[data-act],[data-tab]'); if (!t) return;
+  if (t.dataset.tab){ tab = t.dataset.tab; renderSide(); return; }
+  if (t.disabled) return;
+  var a = t.dataset.act, id = t.dataset.id, loc = t.dataset.loc, s;
+  switch (a){
+    case 'help': helpOpen = !helpOpen; break;
+    case 'mute': muted = !muted; cache.hud = null; break;
+    case 'leave': leaveGame(); return;
+    case 'copy': var link = location.origin + location.pathname + '#' + V.code, inv = 'Snitch night on JBlock. Hop in voice and join room ' + V.code + ': ' + link;
+      try { navigator.clipboard.writeText(inv).then(function(){ toast('Invite copied. Paste it in Discord.'); }, function(){ toast(link); }); } catch(x){ toast(link); } return;
+    case 'chan': chan = t.dataset.ch; renderSide(); $('chatIn').focus(); return;
+    case 'veil': veil = !veil; cache = {}; break;
+    case 'claim': sfx.click(); send({ type: 'claim', loc: loc }); return;
+    case 'scNone': send({ type: 'scClaim', id: null }); return;
+    case 'scWho': claimSel = id; break;
+    case 'scLoc': send({ type: 'scClaim', id: claimSel, loc: loc }); claimSel = null; return;
+    case 'kick': send({ type: 'kick', id: id }); return;
+    case 'addBot': send({ type: 'addBot' }); return;
+    case 'lifer': send({ type: 'settings', lifer: !V.settings.lifer }); return;
+    case 'start': sfx.clang(); send({ type: 'start' }); return;
+    case 'again': send({ type: 'again' }); return;
+    case 'peek': peek = true; break;
+    case 'closePeek': peek = false; break;
+    case 'roleReady': roleSeen = V.code + V.you.role + V.players.length; sfx.click(); send({ type: 'ready' }); break;
+    case 'hideEnd': endHidden = true; break;
+    case 'showEnd': endHidden = false; break;
+    case 'ready': send({ type: 'ready' }); return;
+    case 'room': pickRoom(loc); return;
+    case 'loc': pickRoom(loc); return;
+    case 'tip': sfx.click(); send({ type: 'tip', choice: loc }); return;
+    case 'crew': toggleCrew(id); sfx.click(); break;
+    case 'decoy': s = planSel(); s.decoyId = id || null; s.decoyLoc = null; break;
+    case 'dloc': planSel().decoyLoc = loc; break;
+    case 'lock': s = planSel(); sfx.clang(); send({ type: 'plan', loc: s.loc, crew: s.crew, decoy: s.decoyId ? { id: s.decoyId, loc: s.decoyLoc } : null }); return;
+    case 'vote': sfx.click(); send({ type: 'vote', target: id }); return;
+    case 'guess': send({ type: 'guess', target: id }); return;
+    case 'card':
+      var p = pl(id); if (!p || !canPick(p)) return;
+      if (V.phase === 'plan'){ toggleCrew(id); sfx.click(); }
+      else if (V.phase === 'vote'){ sfx.click(); send({ type: 'vote', target: id }); return; }
+      else if (V.phase === 'guess'){ send({ type: 'guess', target: id }); return; }
+      break;
+  }
+  render();
+});
+document.addEventListener('change', function(e){ if (e.target.dataset.chg === 'talk') send({ type: 'settings', talk: +e.target.value }); });
+$('chatform').addEventListener('submit', function(e){ e.preventDefault(); var i = $('chatIn'); if (i.value.trim()){ send({ type: 'chat', text: i.value, ch: chan }); i.value = ''; } });
+$('joinForm').addEventListener('submit', function(e){ e.preventDefault(); getName(); startLocal(); });
+$('btnPractice').addEventListener('click', function(){ getName(); sfx.click(); startLocal(); });
+$('btnHelp').addEventListener('click', function(){ helpOpen = true; render(); });
+$('btnCreate').addEventListener('click', function(){ getName(); startOnline({ t: 'create' }); });
+$('btnJoin').addEventListener('click', function(){ var c = $('codeIn').value.trim().toUpperCase(); if (c.length < 4) return toast('Enter the room code.'); getName(); startOnline({ t: 'join', code: c }); });
+window.addEventListener('resize', function(){ if (V) render(); });
+
+$('nameIn').value = store('snitch_name') || '';
+if (ONLINE){
+  var hc = (location.hash || '').replace('#', '').toUpperCase(); if (!/^[A-Z0-9]{4,5}$/.test(hc)) hc = '';
+  $('onlineBox').hidden = false; $('offlineNote').hidden = true; $('backLink').hidden = false; $('codeIn').value = hc;
+  fetch('../api/me', { credentials: 'same-origin' }).then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(function(u){
+    steamName = u.name; myName = u.name; $('nameIn').value = u.name; $('nameIn').disabled = true; $('nameLbl').textContent = 'Signed in through Steam';
+    var ping = function(){ fetch('../api/ping', { credentials: 'same-origin' }).catch(function(){}); }; ping(); setInterval(ping, 10000); // show up in the hub's online list
+    if (hc) startOnline({ t: 'join', code: hc });
+  }).catch(function(){ location.replace('../auth/login?next=snitch/' + (hc ? '&h=' + hc : '')); });
+}
+
+/* ---------- background embers ---------- */
+(function(){
+  var cv = $('fx'), cx = cv.getContext('2d'), P = [], W, H, still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function size(){ W = cv.width = innerWidth; H = cv.height = innerHeight; }
+  function mk(any){ return { x: Math.random() * W, y: any ? Math.random() * H : H + 10, r: 0.6 + Math.random() * 1.8, v: 0.15 + Math.random() * 0.55, d: (Math.random() - 0.5) * 0.3, a: 0.15 + Math.random() * 0.5, p: Math.random() * 6.28 }; }
+  size(); addEventListener('resize', size);
+  for (var i = 0; i < 70; i++) P.push(mk(true));
+  function frame(t){
+    cx.clearRect(0, 0, W, H);
+    for (var i = 0; i < P.length; i++){
+      var p = P[i]; p.y -= p.v; p.x += p.d + Math.sin(t / 900 + p.p) * 0.15;
+      if (p.y < -10) P[i] = mk(false);
+      cx.globalAlpha = p.a * (0.6 + 0.4 * Math.sin(t / 300 + p.p));
+      cx.fillStyle = i % 5 ? '#eb6423' : '#ffb27a';
+      cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 6.2832); cx.fill();
+    }
+    if (!still) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+render();
+})();
+</script>
+</body>
+</html>
